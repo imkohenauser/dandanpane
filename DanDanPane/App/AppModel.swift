@@ -17,7 +17,7 @@ final class AppModel {
     /// Set when layouts.json could not be read. Saving stays off so the file is not overwritten.
     private(set) var hasLayoutLoadError = false
 
-    /// The display under the mouse cursor. The menu's list, checkmarks and ⌃⌥n act on it.
+    /// The display under the mouse cursor. The menu's list, checkmarks and delete act on it.
     private(set) var cursorDisplayKey: String
 
     @ObservationIgnored private let store: LayoutStore
@@ -171,6 +171,13 @@ final class AppModel {
 
     func activate(_ layoutID: PaneLayout.ID, on displayKey: String) {
         document.setActiveLayout(layoutID, for: displayKey)
+        save()
+    }
+
+    /// Removes a layout from one display's list. If it was applied there, the first remaining
+    /// layout of that display takes over.
+    func deleteLayout(_ layoutID: PaneLayout.ID, on displayKey: String) {
+        document.removeLayout(id: layoutID, for: displayKey)
         save()
     }
 
