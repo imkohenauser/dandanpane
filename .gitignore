@@ -1,0 +1,22 @@
+# macOS
+.DS_Store
+
+# Xcode
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.xcscmblueprint
+*.app
+*.dSYM
+
+# Swift Package Manager
+.build/
+.swiftpm/
+Packages/*/Package.resolved
+
+# Local signing (holds DEVELOPMENT_TEAM)
+Config/Signing.local.xcconfig
+*.p12
+*.mobileprovision
+*.cer
