@@ -228,4 +228,37 @@ import Testing
             try store.load()
         }
     }
+
+    @Test func moveAsideKeepsTheOldFileAndFreesThePath() throws {
+        let store = temporaryStore()
+        try FileManager.default.createDirectory(
+            at: store.fileURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        let broken = Data(#"{ "version": 3, "displays": "not-an-object" }"#.utf8)
+        try broken.write(to: store.fileURL)
+        let date = Date(timeIntervalSince1970: 0)
+
+        let first = try #require(try store.moveAside(date: date))
+        #expect(first.deletingLastPathComponent() == store.fileURL.deletingLastPathComponent())
+        #expect(first.lastPathComponent.hasPrefix("layouts.broken-"))
+        #expect(first.pathExtension == "json")
+        #expect(try Data(contentsOf: first) == broken)
+        #expect(try store.load() == .missing)
+
+        // A second backup with the same timestamp gets its own name.
+        try broken.write(to: store.fileURL)
+        let second = try #require(try store.moveAside(date: date))
+        #expect(second != first)
+        #expect(FileManager.default.fileExists(atPath: first.path(percentEncoded: false)))
+        #expect(FileManager.default.fileExists(atPath: second.path(percentEncoded: false)))
+
+        // Saving afterwards writes a fresh, readable file.
+        try store.save(LayoutDocument())
+        #expect(try store.load() == .loaded(LayoutDocument()))
+    }
+
+    @Test func moveAsideWithoutFileReturnsNil() throws {
+        #expect(try temporaryStore().moveAside() == nil)
+    }
 }

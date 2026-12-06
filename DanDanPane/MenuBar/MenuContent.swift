@@ -12,6 +12,14 @@ struct MenuContent: View {
     private var model: AppModel { app.model }
 
     var body: some View {
+        if model.hasLayoutLoadError {
+            Button("レイアウトを読み込めませんでした…") {
+                NSApp.activate()
+                openSettings()
+            }
+            Divider()
+        }
+
         if !model.isAccessibilityTrusted {
             Button("アクセシビリティ設定") {
                 model.requestAccessibility()
