@@ -1,0 +1,292 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		D0D0000000000000000000B1 /* PaneModel in Frameworks */ = {isa = PBXBuildFile; productRef = D0D0000000000000000000C1 /* PaneModel */; };
+		D0D0000000000000000000B2 /* PaneGeometry in Frameworks */ = {isa = PBXBuildFile; productRef = D0D0000000000000000000C2 /* PaneGeometry */; };
+		D0D0000000000000000000B3 /* WindowControl in Frameworks */ = {isa = PBXBuildFile; productRef = D0D0000000000000000000C3 /* WindowControl */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		D0D000000000000000000010 /* DanDanPane.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DanDanPane.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D0D000000000000000000011 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		D0D000000000000000000012 /* DanDanPaneKit */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = DanDanPaneKit; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		D0D000000000000000000020 /* DanDanPane */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = DanDanPane;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		D0D000000000000000000030 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D0D0000000000000000000B1 /* PaneModel in Frameworks */,
+				D0D0000000000000000000B2 /* PaneGeometry in Frameworks */,
+				D0D0000000000000000000B3 /* WindowControl in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		D0D000000000000000000040 = {
+			isa = PBXGroup;
+			children = (
+				D0D000000000000000000020 /* DanDanPane */,
+				D0D000000000000000000042 /* Packages */,
+				D0D000000000000000000043 /* Config */,
+				D0D000000000000000000041 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		D0D000000000000000000041 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D0D000000000000000000010 /* DanDanPane.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		D0D000000000000000000042 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				D0D000000000000000000012 /* DanDanPaneKit */,
+			);
+			path = Packages;
+			sourceTree = "<group>";
+		};
+		D0D000000000000000000043 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				D0D000000000000000000011 /* Base.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		D0D000000000000000000050 /* DanDanPane */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D0D000000000000000000072 /* Build configuration list for PBXNativeTarget "DanDanPane" */;
+			buildPhases = (
+				D0D000000000000000000051 /* Sources */,
+				D0D000000000000000000030 /* Frameworks */,
+				D0D000000000000000000052 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				D0D000000000000000000020 /* DanDanPane */,
+			);
+			name = DanDanPane;
+			packageProductDependencies = (
+				D0D0000000000000000000C1 /* PaneModel */,
+				D0D0000000000000000000C2 /* PaneGeometry */,
+				D0D0000000000000000000C3 /* WindowControl */,
+			);
+			productName = DanDanPane;
+			productReference = D0D000000000000000000010 /* DanDanPane.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D0D000000000000000000060 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2720;
+				LastUpgradeCheck = 2720;
+				TargetAttributes = {
+					D0D000000000000000000050 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+				};
+			};
+			buildConfigurationList = D0D000000000000000000070 /* Build configuration list for PBXProject "DanDanPane" */;
+			developmentRegion = ja;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				ja,
+				en,
+				Base,
+			);
+			mainGroup = D0D000000000000000000040;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				D0D0000000000000000000D1 /* XCLocalSwiftPackageReference "Packages/DanDanPaneKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = D0D000000000000000000041 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				D0D000000000000000000050 /* DanDanPane */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		D0D000000000000000000052 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		D0D000000000000000000051 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		D0D000000000000000000080 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		D0D000000000000000000081 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		D0D000000000000000000082 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = D0D000000000000000000011 /* Base.xcconfig */;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Debug;
+		};
+		D0D000000000000000000083 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = D0D000000000000000000011 /* Base.xcconfig */;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		D0D000000000000000000070 /* Build configuration list for PBXProject "DanDanPane" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D0D000000000000000000080 /* Debug */,
+				D0D000000000000000000081 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D0D000000000000000000072 /* Build configuration list for PBXNativeTarget "DanDanPane" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D0D000000000000000000082 /* Debug */,
+				D0D000000000000000000083 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		D0D0000000000000000000D1 /* XCLocalSwiftPackageReference "Packages/DanDanPaneKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/DanDanPaneKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		D0D0000000000000000000C1 /* PaneModel */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D0D0000000000000000000D1 /* XCLocalSwiftPackageReference "Packages/DanDanPaneKit" */;
+			productName = PaneModel;
+		};
+		D0D0000000000000000000C2 /* PaneGeometry */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D0D0000000000000000000D1 /* XCLocalSwiftPackageReference "Packages/DanDanPaneKit" */;
+			productName = PaneGeometry;
+		};
+		D0D0000000000000000000C3 /* WindowControl */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D0D0000000000000000000D1 /* XCLocalSwiftPackageReference "Packages/DanDanPaneKit" */;
+			productName = WindowControl;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = D0D000000000000000000060 /* Project object */;
+}

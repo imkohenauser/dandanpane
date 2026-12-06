@@ -1,0 +1,376 @@
+import PaneGeometry
+import PaneModel
+import SwiftUI
+
+/// Right-side floating inspector palette in the pane editor.
+struct EditorPaletteView: View {
+    let viewModel: EditorViewModel
+    let backingScale: Double
+    let onDragPalette: (CGSize) -> Void
+    let onEndDragPalette: () -> Void
+
+    @State private var xText = ""
+    @State private var yText = ""
+    @State private var wText = ""
+    @State private var hText = ""
+    @FocusState private var focusedField: MetricField?
+
+    private enum MetricField: Hashable {
+        case name, x, y, width, height
+    }
+
+    private var layout: PaneLayout { viewModel.session.workingLayout }
+    private var selectedPane: Pane? { viewModel.session.selectedPane }
+    private var selectedIndex: Int? { viewModel.session.selectedPaneIndex }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            header
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(coordinateSpace: .named("editorCanvas"))
+                        .onChanged { value in
+                            onDragPalette(value.translation)
+                        }
+                        .onEnded { _ in
+                            onEndDragPalette()
+                        }
+                )
+
+            if let pane = selectedPane, let index = selectedIndex {
+                nameSection(pane: pane, number: index + 1)
+                colorSection(selected: pane.color)
+                positionSection(frame: pane.frame)
+                sizeSection(frame: pane.frame)
+            } else {
+                Text("枠を選択するか、「＋ 枠を追加」またはドラッグで作成してください。")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color("ui/text-secondary"))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 6)
+            }
+
+            snappingSection
+            paneListSection
+
+            if selectedPane != nil {
+                actionRow
+            }
+        }
+        .padding(16)
+        .frame(width: 288)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(Color("ui/separator"), lineWidth: 0.5)
+        }
+        .shadow(color: .black.opacity(0.28), radius: 22, y: 8)
+        .onAppear(perform: syncMetricStrings)
+        .onChange(of: viewModel.session.selectedPaneID) { _, _ in syncMetricStrings() }
+        .onChange(of: selectedPane?.frame) { _, _ in
+            if focusedField == nil || focusedField == .name {
+                syncMetricStrings()
+            }
+        }
+        .onChange(of: layout.unit) { _, _ in syncMetricStrings() }
+        .onChange(of: focusedField) { oldValue, _ in
+            if let oldValue, oldValue != .name {
+                commitMetricField(oldValue)
+            }
+        }
+    }
+
+    // MARK: - Sections
+
+    private var header: some View {
+        HStack {
+            Text("パレット")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color("ui/text"))
+            Spacer()
+            Text(counterText)
+                .font(BrandTypography.numeral(size: 11, weight: .medium))
+                .foregroundStyle(Color("ui/text-secondary"))
+        }
+    }
+
+    private var counterText: String {
+        let total = layout.panes.count
+        if let index = selectedIndex {
+            return "枠 \(index + 1) / \(total)"
+        }
+        return "枠 \(total)"
+    }
+
+    private func nameSection(pane: Pane, number: Int) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            sectionTitle("名前")
+            HStack(spacing: 8) {
+                Text("\(number)")
+                    .font(BrandTypography.numeral(size: 12, weight: .semibold))
+                    .foregroundStyle(Color("ui/text"))
+                    .frame(width: 28, height: 28)
+                    .background(Color("ui/separator").opacity(0.45), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+
+                TextField("枠の名前", text: Binding(
+                    get: { pane.name },
+                    set: { viewModel.updateSelectedPaneName($0) }
+                ))
+                .textFieldStyle(.plain)
+                .font(.system(size: 13))
+                .foregroundStyle(Color("ui/text"))
+                .padding(.horizontal, 8)
+                .frame(height: 28)
+                .background(fieldBackground, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .strokeBorder(focusedField == .name ? Color.accentColor : Color("ui/separator"), lineWidth: focusedField == .name ? 1.5 : 0.5)
+                }
+                .focused($focusedField, equals: .name)
+            }
+        }
+    }
+
+    private func colorSection(selected: PaneColor) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            sectionTitle("色 — 五色")
+            HStack(spacing: 0) {
+                ForEach(PaneColor.allCases, id: \.self) { color in
+                    let isSelected = color == selected
+                    Button {
+                        viewModel.updateSelectedPaneColor(color)
+                    } label: {
+                        VStack(spacing: 4) {
+                            ZStack {
+                                Circle()
+                                    .strokeBorder(
+                                        isSelected ? Color.accentColor : .clear,
+                                        lineWidth: 2
+                                    )
+                                    .frame(width: 34, height: 34)
+                                Circle()
+                                    .fill(Color(paneColor: color))
+                                    .frame(width: 26, height: 26)
+                                    .overlay {
+                                        Circle()
+                                            .strokeBorder(Color("ui/separator"), lineWidth: color == .white || color == .black ? 0.75 : 0)
+                                    }
+                            }
+                            Text(color.displayName)
+                                .font(.system(size: 11))
+                                .foregroundStyle(isSelected ? Color("ui/text") : Color("ui/text-secondary"))
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity)
+                }
+            }
+        }
+    }
+
+    private func positionSection(frame: PaneRect) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            sectionTitle("位置")
+            HStack(spacing: 8) {
+                metricField(label: "X", text: $xText, points: frame.x, field: .x)
+                metricField(label: "Y", text: $yText, points: frame.y, field: .y)
+            }
+        }
+    }
+
+    private func sizeSection(frame: PaneRect) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            sectionTitle("サイズ")
+            HStack(spacing: 8) {
+                metricField(label: "W", text: $wText, points: frame.width, field: .width)
+                metricField(label: "H", text: $hText, points: frame.height, field: .height)
+            }
+        }
+    }
+
+    private func metricField(label: String, text: Binding<String>, points: Double, field: MetricField) -> some View {
+        let companionUnit = BrandTypography.secondaryUnit(for: layout.unit)
+        let companionText = "\(BrandTypography.formatValue(points, unit: companionUnit, backingScale: backingScale)) \(companionUnit.rawValue)"
+        let isFocused = focusedField == field
+
+        return HStack(spacing: 4) {
+            Text(label)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Color("ui/text-secondary"))
+                .frame(width: 14, alignment: .leading)
+
+            TextField("", text: text)
+                .textFieldStyle(.plain)
+                .font(BrandTypography.numeral(size: 12, weight: .semibold))
+                .foregroundStyle(Color("ui/text"))
+                .focused($focusedField, equals: field)
+                .onSubmit {
+                    commitMetricField(field)
+                    focusedField = nil
+                }
+
+            Spacer(minLength: 2)
+
+            Text(companionText)
+                .font(BrandTypography.numeral(size: 9, weight: .regular))
+                .foregroundStyle(Color("ui/text-secondary"))
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 8)
+        .frame(height: 28)
+        .background(fieldBackground, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .strokeBorder(isFocused ? Color.accentColor : Color("ui/separator"), lineWidth: isFocused ? 1.5 : 0.5)
+        }
+    }
+
+    private var snappingSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionTitle("吸着")
+            Toggle(isOn: Binding(
+                get: { layout.grid.snapsToGrid },
+                set: { viewModel.setSnapsToGrid($0) }
+            )) {
+                Text("グリッドに吸着")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color("ui/text"))
+            }
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+
+            Toggle(isOn: Binding(
+                get: { layout.grid.snapsToPanesAndEdges },
+                set: { viewModel.setSnapsToPanesAndEdges($0) }
+            )) {
+                Text("他の枠・画面端に吸着")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color("ui/text"))
+            }
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+        }
+    }
+
+    private var paneListSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            sectionTitle("枠")
+            ScrollView {
+                VStack(spacing: 4) {
+                    ForEach(Array(layout.panes.enumerated()), id: \.element.id) { index, pane in
+                        let isSelected = pane.id == viewModel.session.selectedPaneID
+                        Button {
+                            viewModel.selectPane(pane.id)
+                        } label: {
+                            HStack(spacing: 8) {
+                                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                    .fill(Color(paneColor: pane.color))
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                            .strokeBorder(Color("ui/separator"), lineWidth: pane.color == .white ? 0.5 : 0)
+                                    }
+                                    .frame(width: 14, height: 9)
+                                Text("\(index + 1)")
+                                    .font(BrandTypography.numeral(size: 12, weight: .semibold))
+                                    .foregroundStyle(isSelected ? .white : Color("ui/text"))
+                                Text(pane.name)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(isSelected ? .white : Color("ui/text"))
+                                    .lineLimit(1)
+                                Spacer()
+                            }
+                            .padding(.horizontal, 8)
+                            .frame(height: 26)
+                            .background(
+                                isSelected ? Color.accentColor : Color.clear,
+                                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .frame(maxHeight: 140)
+        }
+    }
+
+    private var actionRow: some View {
+        HStack(spacing: 8) {
+            Button {
+                viewModel.duplicateSelectedPane()
+            } label: {
+                Text("複製")
+                    .font(.system(size: 12, weight: .medium))
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+
+            Button(role: .destructive) {
+                viewModel.deleteSelectedPane()
+            } label: {
+                Text("削除")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.red)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+
+    private func sectionTitle(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(Color("ui/text-secondary"))
+    }
+
+    private var fieldBackground: Color {
+        Color("ui/separator").opacity(0.25)
+    }
+
+    // MARK: - Metric Synchronization
+
+    private func syncMetricStrings() {
+        guard let frame = selectedPane?.frame else {
+            xText = ""
+            yText = ""
+            wText = ""
+            hText = ""
+            return
+        }
+        xText = BrandTypography.formatValue(frame.x, unit: layout.unit, backingScale: backingScale)
+        yText = BrandTypography.formatValue(frame.y, unit: layout.unit, backingScale: backingScale)
+        wText = BrandTypography.formatValue(frame.width, unit: layout.unit, backingScale: backingScale)
+        hText = BrandTypography.formatValue(frame.height, unit: layout.unit, backingScale: backingScale)
+    }
+
+    private func commitMetricField(_ field: MetricField) {
+        guard var frame = selectedPane?.frame else { return }
+        let rawText: String
+        switch field {
+        case .name: return
+        case .x: rawText = xText
+        case .y: rawText = yText
+        case .width: rawText = wText
+        case .height: rawText = hText
+        }
+
+        let trimmed = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let numericValue = Double(trimmed) else {
+            syncMetricStrings()
+            return
+        }
+        let points: Double = layout.unit == .pt
+            ? numericValue.rounded()
+            : Units.points(fromPixels: numericValue, scale: backingScale).rounded()
+
+        switch field {
+        case .name: break
+        case .x: frame.x = points
+        case .y: frame.y = points
+        case .width: frame.width = points
+        case .height: frame.height = points
+        }
+        viewModel.updateSelectedPaneFrame(frame)
+        syncMetricStrings()
+    }
+}

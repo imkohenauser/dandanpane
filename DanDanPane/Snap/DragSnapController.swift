@@ -1,0 +1,244 @@
+import AppKit
+import OSLog
+import PaneGeometry
+import PaneModel
+import WindowControl
+
+/// Watches mouse events in every app and snaps a window into a pane when it is
+/// dragged with ⇧ held and released over that pane.
+///
+/// Panes come from the layout applied to the display under the cursor. When the cursor moves to
+/// another display mid-drag, the overlay and the hit test follow it.
+@MainActor
+final class DragSnapController {
+    private let model: AppModel
+    private let overlay: OverlayController
+    private let isEditorVisible: () -> Bool
+    private let logger = Logger(subsystem: "com.imkohenauser.dandanpane", category: "DragSnapController")
+
+    private var monitor: Any?
+    private var screenObserver: (any NSObjectProtocol)?
+    private var session = DragSnapSession()
+    private var window: AXWindow?
+    private var windowStartOrigin: CGPoint?
+    private var isMouseButtonDown = false
+    /// `displayKey(of:)` asks CoreGraphics for a UUID; remember it per display ID.
+    private var displayKeys: [CGDirectDisplayID: String] = [:]
+
+    init(
+        model: AppModel,
+        overlay: OverlayController,
+        isEditorVisible: @escaping () -> Bool = { false }
+    ) {
+        self.model = model
+        self.overlay = overlay
+        self.isEditorVisible = isEditorVisible
+    }
+
+    func start() {
+        guard monitor == nil else { return }
+        // Global monitors run on the main thread.
+        monitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.mouseMoved, .leftMouseDown, .leftMouseDragged, .leftMouseUp, .flagsChanged]
+        ) { [weak self] event in
+            let type = event.type
+            let isShift = event.modifierFlags.contains(.shift)
+            MainActor.assumeIsolated {
+                self?.handle(type, isShiftDown: isShift)
+            }
+        }
+        screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.displayKeys.removeAll()
+                self.updateCursorDisplay()
+            }
+        }
+        updateCursorDisplay()
+    }
+
+    func stop() {
+        if let monitor {
+            NSEvent.removeMonitor(monitor)
+        }
+        monitor = nil
+        if let screenObserver {
+            NotificationCenter.default.removeObserver(screenObserver)
+        }
+        screenObserver = nil
+        reset()
+    }
+
+    private func handle(_ type: NSEvent.EventType, isShiftDown: Bool) {
+        switch type {
+        case .mouseMoved:
+            updateCursorDisplay()
+        case .leftMouseDown:
+            updateCursorDisplay()
+            mouseDown()
+        case .leftMouseDragged:
+            updateCursorDisplay()
+            mouseMoved(isShiftDown: isShiftDown)
+        case .flagsChanged:
+            mouseMoved(isShiftDown: isShiftDown)
+        case .leftMouseUp:
+            mouseUp(isShiftDown: isShiftDown)
+        default:
+            break
+        }
+    }
+
+    // MARK: Displays
+
+    private func displayKey(of screen: NSScreen) -> String {
+        guard let displayID = ScreenGeometry.displayID(of: screen) else {
+            return ScreenGeometry.displayKey(of: screen)
+        }
+        if let key = displayKeys[displayID] {
+            return key
+        }
+        let key = ScreenGeometry.displayKey(of: screen)
+        displayKeys[displayID] = key
+        return key
+    }
+
+    private func updateCursorDisplay() {
+        guard let screen = ScreenGeometry.screenUnderCursor else { return }
+        model.updateCursorDisplay(displayKey(of: screen))
+    }
+
+    /// The display under the cursor, its applied layout scaled to it, and the cursor in its pane space.
+    private struct Target {
+        let screen: NSScreen
+        let displayKey: String
+        let layout: PaneLayout?
+        let panes: [Pane]
+        let point: CGPoint
+    }
+
+    private func currentTarget() -> Target? {
+        guard let screen = ScreenGeometry.screenUnderCursor else { return nil }
+        let key = displayKey(of: screen)
+        let layout = model.activeLayout(on: key)
+        // Panes stay below the menu bar: macOS keeps windows out of it, so a pane reaching into it
+        // would leave the snapped window shifted down. The overlay shows the same trimmed rects.
+        let menuBar = ScreenGeometry.menuBarHeight(of: screen)
+        let panes = (layout.map {
+            PaneScaling.scaledPanes(for: $0, targetSize: ScreenGeometry.paneSize(of: screen))
+        } ?? []).map { pane in
+            var trimmed = pane
+            trimmed.frame = Snapping.belowTopInset(pane.frame, inset: menuBar)
+            return trimmed
+        }
+        let point = ScreenSpace.panePoint(
+            ScreenGeometry.quartzMouseLocation,
+            displayFrame: ScreenGeometry.quartzFrame(of: screen)
+        )
+        return Target(screen: screen, displayKey: key, layout: layout, panes: panes, point: point)
+    }
+
+    // MARK: Drag
+
+    private func checkAccessibilityTrusted() -> Bool {
+        let trusted = AccessibilityPermission.isTrusted
+        if trusted != model.isAccessibilityTrusted {
+            model.refreshAccessibility()
+        }
+        return trusted
+    }
+
+    private func acquireWindow(at point: CGPoint) -> (AXWindow, CGPoint)? {
+        guard let window = AXWindow.at(point),
+              window.processID != ProcessInfo.processInfo.processIdentifier,
+              let frame = window.frame
+        else { return nil }
+        return (window, frame.origin)
+    }
+
+    private func mouseDown() {
+        reset()
+        guard checkAccessibilityTrusted(), !model.document.displays.isEmpty, !isEditorVisible() else { return }
+        isMouseButtonDown = true
+        if let (window, origin) = acquireWindow(at: ScreenGeometry.quartzMouseLocation) {
+            self.window = window
+            self.windowStartOrigin = origin
+            session.begin()
+        }
+    }
+
+    private func mouseMoved(isShiftDown: Bool) {
+        guard isMouseButtonDown, !isEditorVisible() else { return }
+
+        // If the target app wasn't focused yet at mouseDown, acquire its window lazily on drag.
+        if !session.isTracking {
+            if let (window, origin) = acquireWindow(at: ScreenGeometry.quartzMouseLocation) {
+                self.window = window
+                self.windowStartOrigin = origin
+                session.begin()
+            } else {
+                return
+            }
+        }
+
+        // Read the window's position only until it is seen to move; one AX call per event.
+        var moved = false
+        if !session.hasWindowMoved, let origin = window?.frame?.origin, let start = windowStartOrigin {
+            moved = origin != start
+        }
+        guard let target = currentTarget() else { return }
+        session.update(point: target.point, isShiftDown: isShiftDown, windowMoved: moved, panes: target.panes)
+        syncOverlay(target)
+    }
+
+    private func mouseUp(isShiftDown: Bool) {
+        let dropTarget = currentTarget()
+        let pane: Pane? = if session.isTracking, let dropTarget {
+            session.end(point: dropTarget.point, isShiftDown: isShiftDown, panes: dropTarget.panes)
+        } else {
+            nil
+        }
+        let window = self.window
+        reset()
+        if overlay.isVisible {
+            overlay.hide()
+        }
+        guard let pane, let window, let dropTarget else { return }
+        let frame = ScreenSpace.globalRect(
+            for: pane.frame,
+            displayFrame: ScreenGeometry.quartzFrame(of: dropTarget.screen)
+        )
+        // Let the window server finish the drag before moving and resizing the window.
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(50))
+            let ok = window.setFrame(frame)
+            if !ok {
+                self.logger.warning("AXWindow.setFrame did not fully apply target rect \(String(describing: frame), privacy: .public)")
+            }
+        }
+    }
+
+    private func syncOverlay(_ target: Target) {
+        if session.isSnapping, let layout = target.layout {
+            overlay.show(
+                layout: layout,
+                panes: target.panes,
+                number: model.number(of: layout, on: target.displayKey),
+                on: target.screen
+            )
+            overlay.highlight(session.hoveredPaneID)
+        } else if overlay.isVisible {
+            overlay.hide()
+        }
+    }
+
+    private func reset() {
+        isMouseButtonDown = false
+        session.cancel()
+        window = nil
+        windowStartOrigin = nil
+    }
+}
