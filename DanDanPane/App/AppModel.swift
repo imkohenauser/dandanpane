@@ -17,7 +17,10 @@ final class AppModel {
     /// Set when layouts.json could not be read. Saving stays off so the file is not overwritten.
     private(set) var hasLayoutLoadError = false
 
-    /// The display under the mouse cursor. The menu's list, checkmarks and ⌃⌥n act on it.
+    /// Where the unreadable layouts.json was moved by `recoverFromLayoutLoadError()`.
+    private(set) var layoutBackupURL: URL?
+
+    /// The display under the mouse cursor. The menu's list, checkmarks and delete act on it.
     private(set) var cursorDisplayKey: String
 
     @ObservationIgnored private let store: LayoutStore
@@ -174,6 +177,13 @@ final class AppModel {
         save()
     }
 
+    /// Removes a layout from one display's list. If it was applied there, the first remaining
+    /// layout of that display takes over.
+    func deleteLayout(_ layoutID: PaneLayout.ID, on displayKey: String) {
+        document.removeLayout(id: layoutID, for: displayKey)
+        save()
+    }
+
     /// Saves the results of an editing session into each display's own list. A new layout
     /// is appended and applied to that display; an existing one is updated in place.
     func saveEditedLayouts(_ edits: [(layout: PaneLayout, displayKey: String)]) {
@@ -181,6 +191,22 @@ final class AppModel {
         for edit in edits {
             document.upsertLayout(edit.layout, for: edit.displayKey)
         }
+        save()
+    }
+
+    /// Moves the unreadable layouts.json aside (it is kept next to the new file) and turns saving
+    /// back on. Layouts made since launch are kept, and every connected display gets its defaults.
+    func recoverFromLayoutLoadError() {
+        guard hasLayoutLoadError else { return }
+        do {
+            layoutBackupURL = try store.moveAside()
+        } catch {
+            let failure = error as NSError
+            logger.error("Could not move layouts aside (\(failure.domain, privacy: .public), code \(failure.code, privacy: .public))")
+            return
+        }
+        hasLayoutLoadError = false
+        registerConnectedDisplays(saving: false)
         save()
     }
 

@@ -22,6 +22,14 @@ final class DragSnapController {
     private var window: AXWindow?
     private var windowStartOrigin: CGPoint?
     private var isMouseButtonDown = false
+    /// Window lookups still allowed during this drag when none was found at mouse-down.
+    /// Each lookup is a synchronous Accessibility call into the app under the cursor (up to 0.25 s),
+    /// so a drag that never lands on a window must not repeat it on every drag event.
+    /// Retries are spaced out so they still cover an app that takes a moment to come to the front.
+    private var remainingLazyLookups = 0
+    private var nextLazyLookup: TimeInterval = 0
+    private static let maxLazyLookups = 5
+    private static let lazyLookupInterval: TimeInterval = 0.1
     /// `displayKey(of:)` asks CoreGraphics for a UUID; remember it per display ID.
     private var displayKeys: [CGDirectDisplayID: String] = [:]
 
@@ -163,6 +171,8 @@ final class DragSnapController {
         reset()
         guard checkAccessibilityTrusted(), !model.document.displays.isEmpty, !isEditorVisible() else { return }
         isMouseButtonDown = true
+        remainingLazyLookups = Self.maxLazyLookups
+        nextLazyLookup = 0
         if let (window, origin) = acquireWindow(at: ScreenGeometry.quartzMouseLocation) {
             self.window = window
             self.windowStartOrigin = origin
@@ -173,8 +183,13 @@ final class DragSnapController {
     private func mouseMoved(isShiftDown: Bool) {
         guard isMouseButtonDown, !isEditorVisible() else { return }
 
-        // If the target app wasn't focused yet at mouseDown, acquire its window lazily on drag.
+        // If the target app wasn't focused yet at mouseDown, acquire its window lazily on drag,
+        // a few times at most per drag and no more often than every 0.1 s.
         if !session.isTracking {
+            let now = ProcessInfo.processInfo.systemUptime
+            guard remainingLazyLookups > 0, now >= nextLazyLookup else { return }
+            remainingLazyLookups -= 1
+            nextLazyLookup = now + Self.lazyLookupInterval
             if let (window, origin) = acquireWindow(at: ScreenGeometry.quartzMouseLocation) {
                 self.window = window
                 self.windowStartOrigin = origin
@@ -184,9 +199,11 @@ final class DragSnapController {
             }
         }
 
-        // Read the window's position only until it is seen to move; one AX call per event.
+        // Read the window's position only while ⇧ is down and until it is seen to move; one AX call
+        // per event. The comparison is against the position at mouse-down, so a move made before ⇧
+        // was pressed is still caught, and drags without ⇧ (text selection and so on) cost no AX calls.
         var moved = false
-        if !session.hasWindowMoved, let origin = window?.frame?.origin, let start = windowStartOrigin {
+        if isShiftDown, !session.hasWindowMoved, let origin = window?.frame?.origin, let start = windowStartOrigin {
             moved = origin != start
         }
         guard let target = currentTarget() else { return }
@@ -237,6 +254,7 @@ final class DragSnapController {
 
     private func reset() {
         isMouseButtonDown = false
+        remainingLazyLookups = 0
         session.cancel()
         window = nil
         windowStartOrigin = nil
