@@ -155,6 +155,17 @@ import PaneModel
         #expect(session.workingLayout.panes.count == 1)
     }
 
+    /// Every colour, blue included, survives duplication whatever the pane count.
+    @Test(arguments: PaneColor.allCases, 1...6)
+    func duplicateKeepsColour(color: PaneColor, paneCount: Int) {
+        var session = PaneEditorSession.creatingNew(displaySize: screen)
+        for index in 0..<paneCount {
+            session.addPane(frame: PaneRect(x: 100 + Double(index) * 40, y: 100, width: 300, height: 200))
+        }
+        session.updateSelectedPaneColor(color)
+        #expect(session.duplicateSelectedPane()?.color == color)
+    }
+
     @Test func duplicateDeleteNudgeAndCommit() {
         var session = PaneEditorSession.creatingNew(displaySize: screen)
         let first = session.addPane(frame: PaneRect(x: 100, y: 100, width: 400, height: 300))
@@ -166,6 +177,8 @@ import PaneModel
         #expect(session.workingLayout.panes.count == 2)
         #expect(session.selectedPaneID == duplicate?.id)
         #expect(session.selectedPane?.frame == PaneRect(x: 120, y: 120, width: 400, height: 300))
+        #expect(duplicate?.color == .red)
+        #expect(duplicate?.name == "メインエディタ")
 
         session.nudgeSelectedPane(dx: -5, dy: 10)
         #expect(session.selectedPane?.frame == PaneRect(x: 115, y: 130, width: 400, height: 300))
