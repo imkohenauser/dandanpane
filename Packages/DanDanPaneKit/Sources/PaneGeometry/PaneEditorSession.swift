@@ -182,7 +182,7 @@ public enum EditorSnapping {
         )
     }
 
-    /// Clamps an explicitly entered rect (e.g. from the palette fields) to valid integer points inside
+    /// Clamps an explicitly entered rect (e.g. from the inspector fields) to valid integer points inside
     /// `screenSize`, below `topInset` (the menu bar).
     public static func clamped(_ rect: PaneRect, in screenSize: PaneSize, topInset: Double = 0) -> PaneRect {
         let maxWidth = max(screenSize.width, minimumSize.width)
