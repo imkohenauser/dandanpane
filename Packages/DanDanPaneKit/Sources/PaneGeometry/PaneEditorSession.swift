@@ -417,8 +417,8 @@ public struct PaneEditorSession: Equatable, Sendable {
             height: pane.frame.height
         )
         let clamped = EditorSnapping.clamped(shifted, in: displaySize, topInset: topInset)
-        let color = PaneColor.forIndex(workingLayout.panes.count)
-        let duplicate = Pane(name: pane.name, color: color, frame: clamped)
+        // A duplicate is a copy: it keeps the source pane's colour, not the next one in the cycle.
+        let duplicate = Pane(name: pane.name, color: pane.color, frame: clamped)
         workingLayout.panes.append(duplicate)
         selectedPaneID = duplicate.id
         return duplicate
