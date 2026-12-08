@@ -15,6 +15,8 @@ final class DragSnapController {
     private let overlay: OverlayController
     private let isEditorVisible: () -> Bool
     private let logger = Logger(subsystem: "com.imkohenauser.dandanpane", category: "DragSnapController")
+    /// The time each drop takes to place its window, for Instruments (os_signpost).
+    private let signposter = OSSignposter(subsystem: "com.imkohenauser.dandanpane", category: "DragSnap")
 
     private var monitor: Any?
     private var screenObserver: (any NSObjectProtocol)?
@@ -224,17 +226,24 @@ final class DragSnapController {
             overlay.hide()
         }
         guard let pane, let window, let dropTarget else { return }
-        let frame = ScreenSpace.globalRect(
-            for: pane.frame,
-            displayFrame: ScreenGeometry.quartzFrame(of: dropTarget.screen)
-        )
-        // Let the window server finish the drag before moving and resizing the window.
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(50))
-            let ok = window.setFrame(frame)
-            if !ok {
-                self.logger.warning("AXWindow.setFrame did not fully apply target rect \(String(describing: frame), privacy: .public)")
-            }
+        let display = ScreenGeometry.quartzFrame(of: dropTarget.screen)
+        let frame = ScreenSpace.globalRect(for: pane.frame, displayFrame: display)
+        place(window, at: frame, on: display)
+    }
+
+    /// Moves the dropped window into its pane right away.
+    ///
+    /// There is no wait for the drag to settle. The end of the drag reaches the app before these writes
+    /// do, and in measured ⇧-drags over Finder, Safari, Chrome, TextEdit and VS Code, released at rest or
+    /// still moving, no placed window was pulled back; a fixed wait only delayed every drop.
+    /// The writes run here on the main thread, so the next drag is handled only after they are done.
+    private func place(_ window: AXWindow, at frame: CGRect, on display: CGRect) {
+        let interval = signposter.beginInterval("Place", id: signposter.makeSignpostID())
+        let result = window.setFrame(frame, on: display)
+        signposter.endInterval("Place", interval, "\(result.steps.count) writes")
+        if !result.reached(frame) {
+            // Usually an app holding its minimum size, or a window that cannot be resized.
+            logger.notice("Window kept \(String(describing: result.frame), privacy: .public) for pane \(String(describing: frame), privacy: .public)")
         }
     }
 
