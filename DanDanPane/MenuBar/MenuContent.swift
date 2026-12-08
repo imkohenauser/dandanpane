@@ -4,7 +4,7 @@ import SwiftUI
 /// The menu bar menu.
 ///
 /// Key equivalents on these items only work while the menu is open, so layouts carry no
-/// ⌃⌥n shortcut here; system-wide shortcuts need a global hot key (see README, 今後の予定).
+/// ⌃⌥n shortcut here. See docs/DEVELOPMENT.md for planned system-wide shortcuts.
 struct MenuContent: View {
     let app: AppDelegate
     @Environment(\.openSettings) private var openSettings

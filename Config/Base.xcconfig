@@ -5,12 +5,16 @@ CURRENT_PROJECT_VERSION = 1
 
 PRODUCT_NAME = DanDanPane
 PRODUCT_BUNDLE_IDENTIFIER = com.imkohenauser.dandanpane
+// Debug builds get their own ID, so their Accessibility grant and login item never mix with
+// the released app's. Both still read ~/Library/Application Support/DanDanPane/layouts.json.
+PRODUCT_BUNDLE_IDENTIFIER[config=Debug] = com.imkohenauser.dandanpane.debug
 MACOSX_DEPLOYMENT_TARGET = 26.0
 SWIFT_VERSION = 6.0
 
 // Menu bar app: no Dock icon, no sandbox (Accessibility API needs it off).
 INFOPLIST_KEY_LSUIElement = YES
 INFOPLIST_KEY_CFBundleDisplayName = DanDanPane
+INFOPLIST_KEY_CFBundleDisplayName[config=Debug] = DanDanPane (Debug)
 INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.productivity
 INFOPLIST_KEY_NSHumanReadableCopyright = © 2026 imkohenauser
 ENABLE_APP_SANDBOX = NO
