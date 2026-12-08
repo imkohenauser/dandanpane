@@ -19,7 +19,7 @@ enum BrandTypography {
         }
     }
 
-    /// The companion unit displayed alongside the primary unit in the palette.
+    /// The companion unit displayed alongside the primary unit in the inspector.
     static func secondaryUnit(for unit: LengthUnit) -> LengthUnit {
         unit == .pt ? .px : .pt
     }

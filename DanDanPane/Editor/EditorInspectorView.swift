@@ -2,18 +2,23 @@ import PaneGeometry
 import PaneModel
 import SwiftUI
 
-/// Right-side floating inspector palette in the pane editor.
-struct EditorPaletteView: View {
+/// Right-side floating inspector in the pane editor.
+struct EditorInspectorView: View {
     let viewModel: EditorViewModel
     let backingScale: Double
-    let onDragPalette: (CGSize) -> Void
-    let onEndDragPalette: () -> Void
+    let onDragInspector: (CGSize) -> Void
+    let onEndDragInspector: () -> Void
 
     @State private var xText = ""
     @State private var yText = ""
     @State private var wText = ""
     @State private var hText = ""
     @FocusState private var focusedField: MetricField?
+    @State private var paneDrag: PaneListDrag?
+
+    private static let paneRowHeight: CGFloat = 26
+    private static let paneRowSpacing: CGFloat = 4
+    private static let paneListSpace = "inspectorPaneList"
 
     private enum MetricField: Hashable {
         case name, x, y, width, height
@@ -30,10 +35,10 @@ struct EditorPaletteView: View {
                 .gesture(
                     DragGesture(coordinateSpace: .named("editorCanvas"))
                         .onChanged { value in
-                            onDragPalette(value.translation)
+                            onDragInspector(value.translation)
                         }
                         .onEnded { _ in
-                            onEndDragPalette()
+                            onEndDragInspector()
                         }
                 )
 
@@ -84,7 +89,7 @@ struct EditorPaletteView: View {
 
     private var header: some View {
         HStack {
-            Text("パレット")
+            Text("インスペクタ")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Color("ui/text"))
             Spacer()
@@ -162,6 +167,9 @@ struct EditorPaletteView: View {
                         }
                     }
                     .buttonStyle(.plain)
+                    // The selection ring already shows the current colour; a keyboard focus ring
+                    // on the first swatch reads as a second selection.
+                    .focusable(false)
                     .frame(maxWidth: .infinity)
                 }
             }
@@ -228,27 +236,28 @@ struct EditorPaletteView: View {
     private var snappingSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             sectionTitle("吸着")
-            Toggle(isOn: Binding(
+            snappingToggle("グリッドに吸着", isOn: Binding(
                 get: { layout.grid.snapsToGrid },
                 set: { viewModel.setSnapsToGrid($0) }
-            )) {
-                Text("グリッドに吸着")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Color("ui/text"))
-            }
-            .toggleStyle(.switch)
-            .controlSize(.mini)
-
-            Toggle(isOn: Binding(
+            ))
+            snappingToggle("他の枠・画面端に吸着", isOn: Binding(
                 get: { layout.grid.snapsToPanesAndEdges },
                 set: { viewModel.setSnapsToPanesAndEdges($0) }
-            )) {
-                Text("他の枠・画面端に吸着")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Color("ui/text"))
-            }
-            .toggleStyle(.switch)
-            .controlSize(.mini)
+            ))
+        }
+    }
+
+    /// Label on the left, switch pushed to the trailing edge (space-between).
+    private func snappingToggle(_ title: String, isOn: Binding<Bool>) -> some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .font(.system(size: 12))
+                .foregroundStyle(Color("ui/text"))
+            Spacer(minLength: 0)
+            Toggle(title, isOn: isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.mini)
         }
     }
 
@@ -256,42 +265,109 @@ struct EditorPaletteView: View {
         VStack(alignment: .leading, spacing: 6) {
             sectionTitle("枠")
             ScrollView {
-                VStack(spacing: 4) {
+                VStack(spacing: Self.paneRowSpacing) {
                     ForEach(Array(layout.panes.enumerated()), id: \.element.id) { index, pane in
-                        let isSelected = pane.id == viewModel.session.selectedPaneID
-                        Button {
-                            viewModel.selectPane(pane.id)
-                        } label: {
-                            HStack(spacing: 8) {
-                                RoundedRectangle(cornerRadius: 2, style: .continuous)
-                                    .fill(Color(paneColor: pane.color))
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: 2, style: .continuous)
-                                            .strokeBorder(Color("ui/separator"), lineWidth: pane.color == .white ? 0.5 : 0)
-                                    }
-                                    .frame(width: 14, height: 9)
-                                Text("\(index + 1)")
-                                    .font(BrandTypography.numeral(size: 12, weight: .semibold))
-                                    .foregroundStyle(isSelected ? .white : Color("ui/text"))
-                                Text(pane.name)
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(isSelected ? .white : Color("ui/text"))
-                                    .lineLimit(1)
-                                Spacer()
-                            }
-                            .padding(.horizontal, 8)
-                            .frame(height: 26)
-                            .background(
-                                isSelected ? Color.accentColor : Color.clear,
-                                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            )
-                        }
-                        .buttonStyle(.plain)
+                        paneRow(pane, index: index)
                     }
                 }
+                .coordinateSpace(.named(Self.paneListSpace))
+                .padding(.vertical, 2)
             }
             .frame(maxHeight: 140)
         }
+    }
+
+    /// One row of the 枠 list. Pressing it selects the pane and lifts the row; dragging it
+    /// up or down changes the stacking order (rows lower in the list are drawn on top).
+    private func paneRow(_ pane: Pane, index: Int) -> some View {
+        let isSelected = pane.id == viewModel.session.selectedPaneID
+        let isLifted = paneDrag?.id == pane.id
+        let offset = paneRowOffset(index: index, id: pane.id)
+
+        return HStack(spacing: 8) {
+            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                .fill(Color(paneColor: pane.color))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .strokeBorder(Color("ui/separator"), lineWidth: pane.color == .white ? 0.5 : 0)
+                }
+                .frame(width: 14, height: 9)
+            Text("\(index + 1)")
+                .font(BrandTypography.numeral(size: 12, weight: .semibold))
+                .foregroundStyle(isSelected ? .white : Color("ui/text"))
+            Text(pane.name)
+                .font(.system(size: 12))
+                .foregroundStyle(isSelected ? .white : Color("ui/text"))
+                .lineLimit(1)
+            Spacer()
+        }
+        .padding(.horizontal, 8)
+        .frame(height: Self.paneRowHeight)
+        .background(
+            isSelected ? Color.accentColor : (isLifted ? Color("ui/surface-raised") : Color.clear),
+            in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+        )
+        .contentShape(Rectangle())
+        .scaleEffect(isLifted ? 1.03 : 1)
+        .shadow(color: .black.opacity(isLifted ? 0.28 : 0), radius: isLifted ? 6 : 0, y: isLifted ? 3 : 0)
+        .offset(y: offset)
+        .zIndex(isLifted ? 1 : 0)
+        // The dragged row follows the pointer directly; the rows making room for it slide.
+        .animation(isLifted ? nil : .snappy(duration: 0.18), value: offset)
+        .animation(.snappy(duration: 0.15), value: isLifted)
+        .pointerStyle(isLifted ? .grabActive : .grabIdle)
+        .gesture(paneRowGesture(pane, index: index))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { viewModel.selectPane(pane.id) }
+        .accessibilityAction(named: "前面へ移動") { viewModel.reorderPane(id: pane.id, to: index + 1) }
+        .accessibilityAction(named: "背面へ移動") { viewModel.reorderPane(id: pane.id, to: index - 1) }
+    }
+
+    private func paneRowGesture(_ pane: Pane, index: Int) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.paneListSpace))
+            .onChanged { value in
+                if paneDrag?.id != pane.id {
+                    paneDrag = PaneListDrag(id: pane.id, startIndex: index)
+                    viewModel.selectPane(pane.id)
+                }
+                guard var drag = paneDrag else { return }
+                if abs(value.translation.height) > 3 {
+                    drag.isMoving = true
+                }
+                // Keep the row inside the list: it can travel up to the first slot and down to the last.
+                let pitch = Self.paneRowHeight + Self.paneRowSpacing
+                let upper = -CGFloat(drag.startIndex) * pitch
+                let lower = CGFloat(layout.panes.count - 1 - drag.startIndex) * pitch
+                drag.translation = min(max(value.translation.height, upper), lower)
+                paneDrag = drag
+            }
+            .onEnded { _ in
+                guard let drag = paneDrag else { return }
+                withAnimation(.snappy(duration: 0.2)) {
+                    if drag.isMoving {
+                        viewModel.reorderPane(id: drag.id, to: paneDropIndex(for: drag))
+                    }
+                    paneDrag = nil
+                }
+            }
+    }
+
+    private func paneDropIndex(for drag: PaneListDrag) -> Int {
+        let steps = Int((drag.translation / (Self.paneRowHeight + Self.paneRowSpacing)).rounded())
+        return min(max(drag.startIndex + steps, 0), layout.panes.count - 1)
+    }
+
+    /// The dragged row follows the pointer; the rows between its start and drop slots shift one
+    /// slot towards the start to make room.
+    private func paneRowOffset(index: Int, id: Pane.ID) -> CGFloat {
+        guard let drag = paneDrag, drag.isMoving else { return 0 }
+        if id == drag.id { return drag.translation }
+        let pitch = Self.paneRowHeight + Self.paneRowSpacing
+        let target = paneDropIndex(for: drag)
+        if drag.startIndex < target, index > drag.startIndex, index <= target { return -pitch }
+        if target < drag.startIndex, index >= target, index < drag.startIndex { return pitch }
+        return 0
     }
 
     private var actionRow: some View {
@@ -373,4 +449,12 @@ struct EditorPaletteView: View {
         viewModel.updateSelectedPaneFrame(frame)
         syncMetricStrings()
     }
+}
+
+/// A row being pressed or dragged in the inspector's 枠 list.
+private struct PaneListDrag: Equatable {
+    let id: Pane.ID
+    let startIndex: Int
+    var translation: CGFloat = 0
+    var isMoving = false
 }
