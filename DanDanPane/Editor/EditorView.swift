@@ -48,6 +48,7 @@ struct EditorView: View {
                     number: index + 1,
                     pane: pane,
                     isSelected: pane.id == viewModel.session.selectedPaneID,
+                    isDimmed: viewModel.session.selectedPaneID != nil && pane.id != viewModel.session.selectedPaneID,
                     unit: layout.unit,
                     backingScale: backingScale
                 )
@@ -62,10 +63,10 @@ struct EditorView: View {
             // Live drag-to-draw preview rectangle
             if let preview = drawPreview, preview.width > 0, preview.height > 0 {
                 let nextColor = Color(paneColor: PaneColor.forIndex(layout.panes.count))
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                RoundedRectangle(cornerRadius: PaneColor.cornerRadius, style: .continuous)
                     .fill(nextColor.opacity(PaneColor.fillOpacity))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        RoundedRectangle(cornerRadius: PaneColor.cornerRadius, style: .continuous)
                             .strokeBorder(
                                 nextColor,
                                 style: StrokeStyle(lineWidth: 2, dash: [6, 4])
@@ -210,18 +211,22 @@ private struct EditablePaneView: View {
     let number: Int
     let pane: Pane
     let isSelected: Bool
+    /// Another pane is selected: this one's fill and outline step back a little so the
+    /// selected pane stands out. Labels keep full strength so they stay readable.
+    let isDimmed: Bool
     let unit: LengthUnit
     let backingScale: Double
 
     var body: some View {
         let color = Color(paneColor: pane.color)
-        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: PaneColor.cornerRadius, style: .continuous)
 
         shape
-            .fill(color.opacity(PaneColor.fillOpacity))
+            .fill(color.opacity(PaneColor.fillOpacity * (isDimmed ? 0.6 : 1)))
             .overlay {
-                shape.strokeBorder(color, lineWidth: PaneColor.strokeWidth)
+                shape.strokeBorder(color.opacity(isDimmed ? 0.6 : 1), lineWidth: PaneColor.strokeWidth)
             }
+            .animation(.easeOut(duration: 0.15), value: isDimmed)
             .overlay(alignment: .topLeading) {
                 Text("\(number)  \(pane.name)")
                     .font(.system(size: 12, weight: .semibold))
@@ -265,7 +270,7 @@ private struct GeometryBadge: View {
         }
         .padding(.horizontal, 8)
         .frame(height: 22)
-        .background(Color("color/ink").opacity(0.86), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+        .background(Color("color/ink").opacity(0.86), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
         .allowsHitTesting(false)
     }
 
@@ -281,20 +286,34 @@ private struct GeometryBadge: View {
     }
 }
 
-/// Crisp white selection outline + 8 draggable resize handles.
+/// Accent selection ring set just outside the pane + 8 draggable resize handles.
 private struct SelectionChromeView: View {
     let pane: Pane
     let onBeginResize: (ResizeHandle) -> Void
     let onResize: (ResizeHandle, CGSize) -> Void
     let onEndResize: () -> Void
 
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    /// Gap between the pane's own outline and the selection ring, so the ring never merges
+    /// with the pane colour (white and blue panes included).
+    private static let ringGap: CGFloat = 3
+
     var body: some View {
+        let ringWidth: CGFloat = contrast == .increased ? 2.5 : 1.5
+        let gap = Self.ringGap
+        let ring = RoundedRectangle(cornerRadius: PaneColor.cornerRadius + gap, style: .continuous)
+
         ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(Color.white, lineWidth: 2)
-                .frame(width: pane.frame.width, height: pane.frame.height)
-                .offset(x: pane.frame.x, y: pane.frame.y)
-                .allowsHitTesting(false)
+            // Accent ring outside the pane with a thin dark edge on both sides, so it keeps
+            // at least 3:1 contrast against light panes, dark scrim and the desktop alike.
+            ZStack {
+                ring.stroke(Color.black.opacity(0.45), lineWidth: ringWidth + 2)
+                ring.stroke(Color.accentColor, lineWidth: ringWidth)
+            }
+            .frame(width: pane.frame.width + gap * 2, height: pane.frame.height + gap * 2)
+            .offset(x: pane.frame.x - gap, y: pane.frame.y - gap)
+            .allowsHitTesting(false)
 
             ForEach(ResizeHandle.allCases, id: \.self) { handle in
                 let px = pane.frame.x + pane.frame.width * handle.unitPoint.x
@@ -303,14 +322,14 @@ private struct SelectionChromeView: View {
                 ZStack {
                     Color.clear
                         .frame(width: 20, height: 20)
-                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
                         .fill(Color.white)
                         .overlay {
-                            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                                .strokeBorder(Color.accentColor, lineWidth: 1.5)
+                            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                .strokeBorder(Color.accentColor, lineWidth: 1)
                         }
-                        .frame(width: 9, height: 9)
-                        .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+                        .frame(width: 8, height: 8)
+                        .shadow(color: .black.opacity(0.3), radius: 1.5, y: 0.5)
                 }
                 .contentShape(Rectangle())
                 .pointerStyle(.frameResize(position: handle.framePosition))

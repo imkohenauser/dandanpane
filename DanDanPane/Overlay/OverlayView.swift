@@ -43,7 +43,7 @@ struct PaneView: View {
 
     var body: some View {
         let color = Color(paneColor: pane.color)
-        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: PaneColor.cornerRadius, style: .continuous)
 
         shape
             .fill(color.opacity(isHighlighted ? 0.5 : PaneColor.fillOpacity))

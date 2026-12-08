@@ -39,8 +39,12 @@ public enum PaneColor: String, Codable, CaseIterable, Sendable {
 
     /// Fill opacity of a pane on the overlay.
     public static let fillOpacity = 0.22
-    /// Stroke width of a pane on the overlay, in points.
-    public static let strokeWidth = 2.0
+    /// Stroke width of a pane on the overlay, in points. Kept to a single point so panes read
+    /// as light outlines rather than heavy frames.
+    public static let strokeWidth = 1.0
+    /// Corner radius of a pane, in points. Matches a standard macOS 26 window (16 pt), so a
+    /// pane reads as the window that will fill it.
+    public static let cornerRadius = 16.0
 
     /// Colour for the pane at `index` (0-based) in a layout.
     public static func forIndex(_ index: Int) -> PaneColor {
