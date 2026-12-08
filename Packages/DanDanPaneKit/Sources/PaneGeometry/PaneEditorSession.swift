@@ -424,6 +424,17 @@ public struct PaneEditorSession: Equatable, Sendable {
         return duplicate
     }
 
+    /// Moves a pane to `destination` in the stacking order and selects it. Later panes are drawn
+    /// on top, so a higher index brings the pane forward. The destination is clamped to the list.
+    public mutating func reorderPane(id: Pane.ID, to destination: Int) {
+        guard let source = workingLayout.panes.firstIndex(where: { $0.id == id }) else { return }
+        let target = min(max(destination, 0), workingLayout.panes.count - 1)
+        selectedPaneID = id
+        guard source != target else { return }
+        let pane = workingLayout.panes.remove(at: source)
+        workingLayout.panes.insert(pane, at: target)
+    }
+
     public mutating func deleteSelectedPane() {
         guard let index = selectedPaneIndex else { return }
         workingLayout.panes.remove(at: index)
