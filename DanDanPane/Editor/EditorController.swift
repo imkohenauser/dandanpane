@@ -45,6 +45,10 @@ final class EditorViewModel {
         session.deleteSelectedPane()
     }
 
+    func reorderPane(id: Pane.ID, to destination: Int) {
+        session.reorderPane(id: id, to: destination)
+    }
+
     func updateSelectedPaneName(_ name: String) {
         session.updateSelectedPaneName(name)
     }
