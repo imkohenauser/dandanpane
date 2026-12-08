@@ -1,3 +1,4 @@
+import AppKit
 import PaneGeometry
 import PaneModel
 import SwiftUI
@@ -313,6 +314,16 @@ private struct SelectionChromeView: View {
                 }
                 .contentShape(Rectangle())
                 .pointerStyle(.frameResize(position: handle.framePosition))
+                // The editor is a borderless panel above the menu bar; set the AppKit cursor too, so
+                // the resize pointer shows even when SwiftUI's pointer style does not reach it.
+                .onContinuousHover { phase in
+                    switch phase {
+                    case .active:
+                        handle.resizeCursor.set()
+                    case .ended:
+                        NSCursor.arrow.set()
+                    }
+                }
                 .position(x: px, y: py)
                 .gesture(
                     DragGesture(minimumDistance: 1, coordinateSpace: .named("editorCanvas"))
@@ -330,6 +341,21 @@ private struct SelectionChromeView: View {
 }
 
 extension ResizeHandle {
+    /// The same native resize pointer as `framePosition`, as an AppKit cursor.
+    var resizeCursor: NSCursor {
+        let position: NSCursor.FrameResizePosition = switch self {
+        case .topLeft: .topLeft
+        case .top: .top
+        case .topRight: .topRight
+        case .left: .left
+        case .right: .right
+        case .bottomLeft: .bottomLeft
+        case .bottom: .bottom
+        case .bottomRight: .bottomRight
+        }
+        return NSCursor.frameResize(position: position, directions: .all)
+    }
+
     /// The edge or corner for the native macOS resize pointer (↕ ↔ ⤡ ⤢).
     var framePosition: FrameResizePosition {
         switch self {
