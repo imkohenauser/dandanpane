@@ -155,6 +155,21 @@ import PaneModel
         #expect(session.workingLayout.panes.count == 1)
     }
 
+    @Test func colourChangeRenamesDefaultNameOnly() {
+        var session = PaneEditorSession.creatingNew(displaySize: screen)
+        session.addPane(frame: PaneRect(x: 100, y: 100, width: 300, height: 200))
+        #expect(session.selectedPane?.name == "青")
+
+        session.updateSelectedPaneColor(.yellow)
+        #expect(session.selectedPane?.name == "黄")
+        #expect(session.selectedPane?.color == .yellow)
+
+        session.updateSelectedPaneName("メモ")
+        session.updateSelectedPaneColor(.red)
+        #expect(session.selectedPane?.name == "メモ")
+        #expect(session.selectedPane?.color == .red)
+    }
+
     /// Every colour, blue included, survives duplication whatever the pane count.
     @Test(arguments: PaneColor.allCases, 1...6)
     func duplicateKeepsColour(color: PaneColor, paneCount: Int) {

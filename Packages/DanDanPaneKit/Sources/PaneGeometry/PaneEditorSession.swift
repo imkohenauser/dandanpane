@@ -442,6 +442,12 @@ public struct PaneEditorSession: Equatable, Sendable {
 
     public mutating func updateSelectedPaneColor(_ color: PaneColor) {
         guard let index = selectedPaneIndex else { return }
+        let pane = workingLayout.panes[index]
+        // A pane still carrying its default name (the colour's name) follows the new colour,
+        // so the label never says 青 on a yellow pane. A name the user typed is kept.
+        if pane.name == pane.color.displayName {
+            workingLayout.panes[index].name = color.displayName
+        }
         workingLayout.panes[index].color = color
     }
 

@@ -162,6 +162,9 @@ struct EditorInspectorView: View {
                         }
                     }
                     .buttonStyle(.plain)
+                    // The selection ring already shows the current colour; a keyboard focus ring
+                    // on the first swatch reads as a second selection.
+                    .focusable(false)
                     .frame(maxWidth: .infinity)
                 }
             }
