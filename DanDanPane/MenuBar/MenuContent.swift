@@ -2,6 +2,9 @@ import PaneModel
 import SwiftUI
 
 /// The menu bar menu.
+///
+/// Key equivalents on these items only work while the menu is open, so layouts carry no
+/// ⌃⌥n shortcut here; system-wide shortcuts need a global hot key (see README, 今後の予定).
 struct MenuContent: View {
     let app: AppDelegate
     @Environment(\.openSettings) private var openSettings
@@ -9,6 +12,14 @@ struct MenuContent: View {
     private var model: AppModel { app.model }
 
     var body: some View {
+        if model.hasLayoutLoadError {
+            Button("レイアウトを読み込めませんでした…") {
+                NSApp.activate()
+                openSettings()
+            }
+            Divider()
+        }
+
         if !model.isAccessibilityTrusted {
             Button("アクセシビリティ設定") {
                 model.requestAccessibility()
@@ -20,9 +31,8 @@ struct MenuContent: View {
             if model.cursorLayouts.isEmpty {
                 Text("レイアウトはまだありません")
             }
-            ForEach(Array(model.cursorLayouts.enumerated()), id: \.element.id) { index, layout in
+            ForEach(model.cursorLayouts) { layout in
                 Toggle(layout.name, isOn: isActive(layout))
-                    .keyboardShortcut(Self.shortcut(forLayoutAt: index))
             }
             Button("新規レイアウト…") {
                 app.createLayout()
@@ -37,6 +47,14 @@ struct MenuContent: View {
         }
         .keyboardShortcut("e")
         .disabled(!model.hasAnyLayout)
+
+        Button("レイアウトを削除…") {
+            // Let the menu finish closing before the confirmation alert runs modally.
+            Task { @MainActor in
+                app.deleteActiveLayout()
+            }
+        }
+        .disabled(model.activeLayout == nil)
 
         Divider()
 
@@ -60,11 +78,5 @@ struct MenuContent: View {
             get: { model.activeLayout?.id == layout.id },
             set: { if $0 { model.activate(layout.id) } }
         )
-    }
-
-    /// ⌃⌥1 … ⌃⌥9 for the first nine layouts.
-    static func shortcut(forLayoutAt index: Int) -> KeyboardShortcut? {
-        guard (0..<9).contains(index) else { return nil }
-        return KeyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: [.control, .option])
     }
 }

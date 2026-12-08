@@ -32,6 +32,26 @@ struct SettingsView: View {
             if model.hasLayoutLoadError {
                 Section("保存データ") {
                     Text("レイアウトを読み込めませんでした。上書きを防ぐため、保存を停止しています。")
+                    Text("ファイルを退避すると保存を再開します。元のファイルは同じフォルダに残り、起動後に作ったレイアウトはそのまま保存されます。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Button("ファイルを退避して保存を再開") {
+                        model.recoverFromLayoutLoadError()
+                    }
+                }
+            } else if let backup = model.layoutBackupURL {
+                Section("保存データ") {
+                    LabeledContent("退避したファイル") {
+                        HStack(spacing: 10) {
+                            Text(backup.lastPathComponent)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Button("Finder で表示") {
+                                NSWorkspace.shared.activateFileViewerSelecting([backup])
+                            }
+                        }
+                    }
                 }
             }
 
