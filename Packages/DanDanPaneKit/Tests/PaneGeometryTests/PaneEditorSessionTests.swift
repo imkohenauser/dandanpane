@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import Testing
 import PaneModel
 @testable import PaneGeometry
@@ -155,6 +156,67 @@ import PaneModel
         #expect(session.workingLayout.panes.count == 1)
     }
 
+    @Test func colourChangeRenamesDefaultNameOnly() {
+        var session = PaneEditorSession.creatingNew(displaySize: screen)
+        session.addPane(frame: PaneRect(x: 100, y: 100, width: 300, height: 200))
+        #expect(session.selectedPane?.name == "青")
+
+        session.updateSelectedPaneColor(.yellow)
+        #expect(session.selectedPane?.name == "黄")
+        #expect(session.selectedPane?.color == .yellow)
+
+        session.updateSelectedPaneName("メモ")
+        session.updateSelectedPaneColor(.red)
+        #expect(session.selectedPane?.name == "メモ")
+        #expect(session.selectedPane?.color == .red)
+    }
+
+    @Test func reorderMovesPaneInStackingOrderAndSelectsIt() {
+        var session = PaneEditorSession.creatingNew(displaySize: screen)
+        for index in 0..<4 {
+            session.addPane(frame: PaneRect(x: 100 + Double(index) * 40, y: 100, width: 300, height: 200))
+        }
+        let ids = session.workingLayout.panes.map(\.id)
+
+        // Bring the backmost pane to the front.
+        session.reorderPane(id: ids[0], to: 3)
+        #expect(session.workingLayout.panes.map(\.id) == [ids[1], ids[2], ids[3], ids[0]])
+        #expect(session.selectedPaneID == ids[0])
+
+        // Send it one step back.
+        session.reorderPane(id: ids[0], to: 2)
+        #expect(session.workingLayout.panes.map(\.id) == [ids[1], ids[2], ids[0], ids[3]])
+
+        // Out-of-range destinations clamp to the ends.
+        session.reorderPane(id: ids[3], to: -5)
+        #expect(session.workingLayout.panes.map(\.id) == [ids[3], ids[1], ids[2], ids[0]])
+        session.reorderPane(id: ids[3], to: 99)
+        #expect(session.workingLayout.panes.map(\.id) == [ids[1], ids[2], ids[0], ids[3]])
+    }
+
+    @Test func reorderIgnoresUnknownPane() {
+        var session = PaneEditorSession.creatingNew(displaySize: screen)
+        session.addPane(frame: PaneRect(x: 100, y: 100, width: 300, height: 200))
+        session.addPane(frame: PaneRect(x: 140, y: 100, width: 300, height: 200))
+        let before = session.workingLayout.panes
+        let selected = session.selectedPaneID
+
+        session.reorderPane(id: UUID(), to: 0)
+        #expect(session.workingLayout.panes == before)
+        #expect(session.selectedPaneID == selected)
+    }
+
+    /// Every colour, blue included, survives duplication whatever the pane count.
+    @Test(arguments: PaneColor.allCases, 1...6)
+    func duplicateKeepsColour(color: PaneColor, paneCount: Int) {
+        var session = PaneEditorSession.creatingNew(displaySize: screen)
+        for index in 0..<paneCount {
+            session.addPane(frame: PaneRect(x: 100 + Double(index) * 40, y: 100, width: 300, height: 200))
+        }
+        session.updateSelectedPaneColor(color)
+        #expect(session.duplicateSelectedPane()?.color == color)
+    }
+
     @Test func duplicateDeleteNudgeAndCommit() {
         var session = PaneEditorSession.creatingNew(displaySize: screen)
         let first = session.addPane(frame: PaneRect(x: 100, y: 100, width: 400, height: 300))
@@ -166,6 +228,8 @@ import PaneModel
         #expect(session.workingLayout.panes.count == 2)
         #expect(session.selectedPaneID == duplicate?.id)
         #expect(session.selectedPane?.frame == PaneRect(x: 120, y: 120, width: 400, height: 300))
+        #expect(duplicate?.color == .red)
+        #expect(duplicate?.name == "メインエディタ")
 
         session.nudgeSelectedPane(dx: -5, dy: 10)
         #expect(session.selectedPane?.frame == PaneRect(x: 115, y: 130, width: 400, height: 300))

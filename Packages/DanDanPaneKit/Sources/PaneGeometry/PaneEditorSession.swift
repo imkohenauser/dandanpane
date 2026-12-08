@@ -182,7 +182,7 @@ public enum EditorSnapping {
         )
     }
 
-    /// Clamps an explicitly entered rect (e.g. from the palette fields) to valid integer points inside
+    /// Clamps an explicitly entered rect (e.g. from the inspector fields) to valid integer points inside
     /// `screenSize`, below `topInset` (the menu bar).
     public static func clamped(_ rect: PaneRect, in screenSize: PaneSize, topInset: Double = 0) -> PaneRect {
         let maxWidth = max(screenSize.width, minimumSize.width)
@@ -417,11 +417,22 @@ public struct PaneEditorSession: Equatable, Sendable {
             height: pane.frame.height
         )
         let clamped = EditorSnapping.clamped(shifted, in: displaySize, topInset: topInset)
-        let color = PaneColor.forIndex(workingLayout.panes.count)
-        let duplicate = Pane(name: pane.name, color: color, frame: clamped)
+        // A duplicate is a copy: it keeps the source pane's colour, not the next one in the cycle.
+        let duplicate = Pane(name: pane.name, color: pane.color, frame: clamped)
         workingLayout.panes.append(duplicate)
         selectedPaneID = duplicate.id
         return duplicate
+    }
+
+    /// Moves a pane to `destination` in the stacking order and selects it. Later panes are drawn
+    /// on top, so a higher index brings the pane forward. The destination is clamped to the list.
+    public mutating func reorderPane(id: Pane.ID, to destination: Int) {
+        guard let source = workingLayout.panes.firstIndex(where: { $0.id == id }) else { return }
+        let target = min(max(destination, 0), workingLayout.panes.count - 1)
+        selectedPaneID = id
+        guard source != target else { return }
+        let pane = workingLayout.panes.remove(at: source)
+        workingLayout.panes.insert(pane, at: target)
     }
 
     public mutating func deleteSelectedPane() {
@@ -442,6 +453,12 @@ public struct PaneEditorSession: Equatable, Sendable {
 
     public mutating func updateSelectedPaneColor(_ color: PaneColor) {
         guard let index = selectedPaneIndex else { return }
+        let pane = workingLayout.panes[index]
+        // A pane still carrying its default name (the colour's name) follows the new colour,
+        // so the label never says 青 on a yellow pane. A name the user typed is kept.
+        if pane.name == pane.color.displayName {
+            workingLayout.panes[index].name = color.displayName
+        }
         workingLayout.panes[index].color = color
     }
 
