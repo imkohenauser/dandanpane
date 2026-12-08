@@ -14,8 +14,8 @@ struct EditorView: View {
     @State private var resizeStartFrame: PaneRect?
     @State private var drawAnchor: CGPoint?
     @State private var drawPreview: PaneRect?
-    @State private var paletteOffset: CGSize = .zero
-    @State private var paletteDragBase: CGSize = .zero
+    @State private var inspectorOffset: CGSize = .zero
+    @State private var inspectorDragBase: CGSize = .zero
 
     private var layout: PaneLayout { viewModel.session.workingLayout }
     private var screenSize: PaneSize { viewModel.session.displaySize }
@@ -32,6 +32,14 @@ struct EditorView: View {
                 }
 
             EditorGridView(gridSize: layout.grid.size, screenSize: screenSize)
+
+            // Top and left rulers, below the panes so a pane at the screen edge is never hidden
+            EditorRulersView(
+                screenSize: screenSize,
+                selectedFrame: viewModel.session.selectedPane?.frame,
+                unit: layout.unit,
+                backingScale: backingScale
+            )
 
             // Editable panes
             ForEach(Array(layout.panes.enumerated()), id: \.element.id) { index, pane in
@@ -105,14 +113,6 @@ struct EditorView: View {
                 )
             }
 
-            // Top and left rulers
-            EditorRulersView(
-                screenSize: screenSize,
-                selectedFrame: viewModel.session.selectedPane?.frame,
-                unit: layout.unit,
-                backingScale: backingScale
-            )
-
             // Scaled layout notice banner
             if viewModel.session.isScaled {
                 Text("画面サイズに合わせて比率で調整中（保存すると現在の画面サイズで記録されます）")
@@ -125,25 +125,6 @@ struct EditorView: View {
                     .padding(.top, EditorRulersView.thickness + 12)
                     .allowsHitTesting(false)
             }
-
-            // Floating right-side palette (draggable so it never blocks panes underneath)
-            EditorPaletteView(
-                viewModel: viewModel,
-                backingScale: backingScale,
-                onDragPalette: { translation in
-                    paletteOffset = CGSize(
-                        width: paletteDragBase.width + translation.width,
-                        height: paletteDragBase.height + translation.height
-                    )
-                },
-                onEndDragPalette: {
-                    paletteDragBase = paletteOffset
-                }
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-            .padding(.top, 96)
-            .padding(.trailing, 24)
-            .offset(paletteOffset)
 
             // Floating bottom toolbar
             EditorToolbarView(
@@ -159,6 +140,25 @@ struct EditorView: View {
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             .padding(.bottom, 24)
+
+            // Floating right-side inspector, topmost (draggable so it never blocks panes underneath)
+            EditorInspectorView(
+                viewModel: viewModel,
+                backingScale: backingScale,
+                onDragInspector: { translation in
+                    inspectorOffset = CGSize(
+                        width: inspectorDragBase.width + translation.width,
+                        height: inspectorDragBase.height + translation.height
+                    )
+                },
+                onEndDragInspector: {
+                    inspectorDragBase = inspectorOffset
+                }
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            .padding(.top, 96)
+            .padding(.trailing, 24)
+            .offset(inspectorOffset)
         }
         .coordinateSpace(name: "editorCanvas")
         .frame(width: screenSize.width, height: screenSize.height)

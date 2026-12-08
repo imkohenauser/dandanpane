@@ -2,12 +2,12 @@ import PaneGeometry
 import PaneModel
 import SwiftUI
 
-/// Right-side floating inspector palette in the pane editor.
-struct EditorPaletteView: View {
+/// Right-side floating inspector in the pane editor.
+struct EditorInspectorView: View {
     let viewModel: EditorViewModel
     let backingScale: Double
-    let onDragPalette: (CGSize) -> Void
-    let onEndDragPalette: () -> Void
+    let onDragInspector: (CGSize) -> Void
+    let onEndDragInspector: () -> Void
 
     @State private var xText = ""
     @State private var yText = ""
@@ -30,10 +30,10 @@ struct EditorPaletteView: View {
                 .gesture(
                     DragGesture(coordinateSpace: .named("editorCanvas"))
                         .onChanged { value in
-                            onDragPalette(value.translation)
+                            onDragInspector(value.translation)
                         }
                         .onEnded { _ in
-                            onEndDragPalette()
+                            onEndDragInspector()
                         }
                 )
 
@@ -84,7 +84,7 @@ struct EditorPaletteView: View {
 
     private var header: some View {
         HStack {
-            Text("パレット")
+            Text("インスペクタ")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Color("ui/text"))
             Spacer()
@@ -228,27 +228,28 @@ struct EditorPaletteView: View {
     private var snappingSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             sectionTitle("吸着")
-            Toggle(isOn: Binding(
+            snappingToggle("グリッドに吸着", isOn: Binding(
                 get: { layout.grid.snapsToGrid },
                 set: { viewModel.setSnapsToGrid($0) }
-            )) {
-                Text("グリッドに吸着")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Color("ui/text"))
-            }
-            .toggleStyle(.switch)
-            .controlSize(.mini)
-
-            Toggle(isOn: Binding(
+            ))
+            snappingToggle("他の枠・画面端に吸着", isOn: Binding(
                 get: { layout.grid.snapsToPanesAndEdges },
                 set: { viewModel.setSnapsToPanesAndEdges($0) }
-            )) {
-                Text("他の枠・画面端に吸着")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Color("ui/text"))
-            }
-            .toggleStyle(.switch)
-            .controlSize(.mini)
+            ))
+        }
+    }
+
+    /// Label on the left, switch pushed to the trailing edge (space-between).
+    private func snappingToggle(_ title: String, isOn: Binding<Bool>) -> some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .font(.system(size: 12))
+                .foregroundStyle(Color("ui/text"))
+            Spacer(minLength: 0)
+            Toggle(title, isOn: isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.mini)
         }
     }
 

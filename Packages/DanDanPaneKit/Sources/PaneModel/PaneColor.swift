@@ -21,7 +21,7 @@ public enum PaneColor: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    /// Short Japanese name shown in the palette and as a new pane's default name.
+    /// Short Japanese name shown in the inspector and as a new pane's default name.
     public var displayName: String {
         switch self {
         case .blue: "青"
