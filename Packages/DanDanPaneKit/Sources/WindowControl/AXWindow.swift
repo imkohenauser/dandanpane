@@ -86,16 +86,31 @@ public struct AXWindow {
         return CGRect(origin: origin, size: size)
     }
 
-    /// Moves and resizes the window. Apps may clamp the size to their own limits.
-    @discardableResult
-    public func setFrame(_ frame: CGRect) -> Bool {
-        var origin = frame.origin
-        var size = frame.size
-        guard let positionValue = AXValueCreate(.cgPoint, &origin),
-              let sizeValue = AXValueCreate(.cgSize, &size)
-        else { return false }
+    /// The result of `setFrame(_:on:)`.
+    public struct FrameChangeResult: Sendable {
+        /// The window's frame after the change, as the app reports it.
+        public var frame: CGRect?
+        /// Writes sent to the app, in order, corrections included.
+        public var steps: [FrameChange.Step] = []
+        /// Whether the planned writes left the frame off target and were repeated once.
+        public var corrected = false
 
+        /// Whether the window ended at the target. An app may hold it at its own minimum or fixed size.
+        public func reached(_ target: CGRect) -> Bool {
+            guard let frame else { return false }
+            return FrameChange.sameOrigin(frame, target) && FrameChange.sameSize(frame, target)
+        }
+    }
+
+    /// Moves and resizes the window to `target` on a display whose frame is `display`, both in Quartz
+    /// global coordinates. Writes only what differs, in the order `FrameChange` gives, then repeats once
+    /// whatever did not take. Apps may still clamp the size to their own limits.
+    @discardableResult
+    public func setFrame(_ target: CGRect, on display: CGRect) -> FrameChangeResult {
         AXUIElementSetMessagingTimeout(element, 0.5)
+        guard let current = frame else { return FrameChangeResult() }
+        let steps = FrameChange.steps(from: current, to: target, display: display)
+        guard !steps.isEmpty else { return FrameChangeResult(frame: current) }
 
         // Chromium / Electron apps animate or reject AX geometry changes while
         // AXEnhancedUserInterface is enabled. Temporarily disable it during setFrame.
@@ -111,12 +126,41 @@ public struct AXWindow {
             }
         }
 
-        // Size, position, size: moving first can fail when the new size does not
-        // fit at the old position, and some apps only accept the size after moving.
-        let firstSize = AXUIElementSetAttributeValue(element, kAXSizeAttribute as CFString, sizeValue)
-        let position = AXUIElementSetAttributeValue(element, kAXPositionAttribute as CFString, positionValue)
-        let secondSize = AXUIElementSetAttributeValue(element, kAXSizeAttribute as CFString, sizeValue)
-        return position == .success && (firstSize == .success || secondSize == .success)
+        var result = FrameChangeResult()
+        for step in steps {
+            write(step, of: target)
+            result.steps.append(step)
+        }
+        result.frame = frame
+        // An app that refused a write at the in-between frame (a size that did not fit there, or a move
+        // the system pushed back) usually takes it at the final one. Repeat once, never more: an app
+        // holding a minimum size would refuse again.
+        if let actual = result.frame {
+            let corrections = FrameChange.corrections(actual: actual, target: target)
+            if !corrections.isEmpty {
+                for step in corrections {
+                    write(step, of: target)
+                    result.steps.append(step)
+                }
+                result.corrected = true
+                result.frame = frame
+            }
+        }
+        return result
+    }
+
+    @discardableResult
+    private func write(_ step: FrameChange.Step, of target: CGRect) -> AXError {
+        switch step {
+        case .position:
+            var origin = target.origin
+            guard let value = AXValueCreate(.cgPoint, &origin) else { return .failure }
+            return AXUIElementSetAttributeValue(element, kAXPositionAttribute as CFString, value)
+        case .size:
+            var size = target.size
+            guard let value = AXValueCreate(.cgSize, &size) else { return .failure }
+            return AXUIElementSetAttributeValue(element, kAXSizeAttribute as CFString, value)
+        }
     }
 }
 

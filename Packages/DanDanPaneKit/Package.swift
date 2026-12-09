@@ -19,5 +19,6 @@ let package = Package(
         .target(name: "WindowControl"),
         .testTarget(name: "PaneModelTests", dependencies: ["PaneModel"]),
         .testTarget(name: "PaneGeometryTests", dependencies: ["PaneGeometry"]),
+        .testTarget(name: "WindowControlTests", dependencies: ["WindowControl"]),
     ]
 )
