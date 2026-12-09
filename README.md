@@ -16,7 +16,7 @@ macOS 26 以上。
 1. [GitHub Releases](https://github.com/imkohenauser/dandanpane/releases) から `DanDanPane-<バージョン>.dmg` と `.sha256` をダウンロードします。次のコマンドで、DMG が `.sha256` に記録されたハッシュと一致するか確認できます。ファイル名はダウンロードした版に合わせてください。別の連絡経路で公開元からハッシュを受け取った場合は、その値とも照合してください。
 
    ```bash
-   cd ~/Downloads && shasum -a 256 -c DanDanPane-0.1.0.dmg.sha256
+   cd ~/Downloads && shasum -a 256 -c DanDanPane-0.1.1.dmg.sha256
    ```
 
 2. DMG を開き、`DanDanPane.app` を `Applications` フォルダへドラッグします。
