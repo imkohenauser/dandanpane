@@ -138,7 +138,7 @@ struct EditorInspectorView: View {
 
     private func colorSection(selected: PaneColor) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            sectionTitle("色 — 五色")
+            sectionTitle("色")
             HStack(spacing: 0) {
                 ForEach(PaneColor.allCases, id: \.self) { color in
                     let isSelected = color == selected

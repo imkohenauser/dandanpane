@@ -1,4 +1,4 @@
-/// The five pane colours (五色) used by DanDanPane.
+/// The five pane colours used by DanDanPane.
 ///
 /// New panes take colours in this order; the sixth and later start again from blue.
 /// Light and dark appearances share the same five, because legibility depends on
