@@ -20,7 +20,7 @@ struct EditorInspectorView: View {
     private static let paneRowSpacing: CGFloat = 4
     private static let paneListSpace = "inspectorPaneList"
 
-    private enum MetricField: Hashable {
+    fileprivate enum MetricField: Hashable {
         case name, x, y, width, height
     }
 
@@ -215,6 +215,13 @@ struct EditorInspectorView: View {
                 .onSubmit {
                     commitMetricField(field)
                     focusedField = nil
+                }
+                // ↑ / ↓ step the value by 1 pt, or 10 pt with ⇧; held keys repeat.
+                .onKeyPress(keys: [.upArrow, .downArrow]) { press in
+                    let direction: Double = press.key == .upArrow ? 1 : -1
+                    let step: Double = press.modifiers.contains(.shift) ? 10 : 1
+                    stepMetricField(field, by: direction * step)
+                    return .handled
                 }
 
             Spacer(minLength: 2)
@@ -419,35 +426,67 @@ struct EditorInspectorView: View {
         hText = BrandTypography.formatValue(frame.height, unit: layout.unit, backingScale: backingScale)
     }
 
+    /// Applies the number typed into `field`. Anything that is not a number restores the current value.
     private func commitMetricField(_ field: MetricField) {
-        guard var frame = selectedPane?.frame else { return }
+        guard var frame = selectedPane?.frame, field != .name else { return }
+        guard let points = typedPoints(field) else {
+            syncMetricStrings()
+            return
+        }
+        frame[metric: field] = points.rounded()
+        viewModel.updateSelectedPaneFrame(frame)
+        syncMetricStrings()
+    }
+
+    /// Adds `delta` points to `field`, starting from what is typed there (or the pane's value if that
+    /// is not a number), and applies it at once. Steps are in points whichever unit is shown, because
+    /// panes are kept in whole points: at 2× a step of 1 shows as 2 px.
+    private func stepMetricField(_ field: MetricField, by delta: Double) {
+        guard var frame = selectedPane?.frame, field != .name else { return }
+        let current = typedPoints(field) ?? frame[metric: field]
+        frame[metric: field] = (current + delta).rounded()
+        viewModel.updateSelectedPaneFrame(frame)
+        syncMetricStrings()
+    }
+
+    /// The number typed into `field`, converted to points; nil if it is not a number.
+    private func typedPoints(_ field: MetricField) -> Double? {
         let rawText: String
         switch field {
-        case .name: return
+        case .name: return nil
         case .x: rawText = xText
         case .y: rawText = yText
         case .width: rawText = wText
         case .height: rawText = hText
         }
-
-        let trimmed = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let numericValue = Double(trimmed) else {
-            syncMetricStrings()
-            return
+        guard let value = Double(rawText.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+            return nil
         }
-        let points: Double = layout.unit == .pt
-            ? numericValue.rounded()
-            : Units.points(fromPixels: numericValue, scale: backingScale).rounded()
+        return layout.unit == .pt ? value : Units.points(fromPixels: value, scale: backingScale)
+    }
+}
 
-        switch field {
-        case .name: break
-        case .x: frame.x = points
-        case .y: frame.y = points
-        case .width: frame.width = points
-        case .height: frame.height = points
+private extension PaneRect {
+    /// The value an inspector field edits. The name field has none.
+    subscript(metric field: EditorInspectorView.MetricField) -> Double {
+        get {
+            switch field {
+            case .name: 0
+            case .x: x
+            case .y: y
+            case .width: width
+            case .height: height
+            }
         }
-        viewModel.updateSelectedPaneFrame(frame)
-        syncMetricStrings()
+        set {
+            switch field {
+            case .name: break
+            case .x: x = newValue
+            case .y: y = newValue
+            case .width: width = newValue
+            case .height: height = newValue
+            }
+        }
     }
 }
 
