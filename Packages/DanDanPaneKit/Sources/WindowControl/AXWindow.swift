@@ -61,8 +61,13 @@ public struct AXWindow {
     /// Whether this window is one of `onScreen`. With no list to check against, it is taken as shown.
     private func isShown(in onScreen: [OnScreenWindow]) -> Bool {
         guard !onScreen.isEmpty else { return true }
-        guard let processID, let frame else { return false }
-        return onScreen.contains { $0.matches(processID: processID, frame: frame) }
+        return self.onScreen(in: onScreen) != nil
+    }
+
+    /// This window as the window server lists it in `onScreen`, matched by owner and frame.
+    public func onScreen(in onScreen: [OnScreenWindow]) -> OnScreenWindow? {
+        guard let processID, let frame else { return nil }
+        return onScreen.first { $0.matches(processID: processID, frame: frame) }
     }
 
     /// The Accessibility window of the app owning `visible` whose frame is that window's.

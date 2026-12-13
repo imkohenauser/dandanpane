@@ -35,6 +35,7 @@ import Testing
     @Test func parsesTheWindowServerList() {
         let info: [[String: Any]] = [
             [
+                kCGWindowNumber as String: NSNumber(value: 7),
                 kCGWindowOwnerPID as String: NSNumber(value: 20),
                 kCGWindowBounds as String: CGRect(x: 100, y: 100, width: 600, height: 400).dictionaryRepresentation,
                 kCGWindowLayer as String: NSNumber(value: 0),
@@ -43,6 +44,8 @@ import Testing
             // No bounds: skipped.
             [kCGWindowOwnerPID as String: NSNumber(value: 30)],
         ]
-        #expect(OnScreenWindow.parse(info) == [front])
+        var numbered = front
+        numbered.windowNumber = 7
+        #expect(OnScreenWindow.parse(info) == [numbered])
     }
 }

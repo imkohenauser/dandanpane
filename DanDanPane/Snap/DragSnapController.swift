@@ -23,6 +23,9 @@ final class DragSnapController {
     private var session = DragSnapSession()
     private var window: AXWindow?
     private var windowStartOrigin: CGPoint?
+    /// The dragged window's number in the window server. The overlay is ordered just below it, so the
+    /// window being dragged stays above the panes while every other window is below them.
+    private var windowNumber: CGWindowID?
     private var isMouseButtonDown = false
     /// Window lookups still allowed during this drag when none was found at mouse-down.
     /// Each lookup is a synchronous Accessibility call into the app under the cursor (up to 0.25 s),
@@ -184,6 +187,7 @@ final class DragSnapController {
 
     private func mouseMoved(isShiftDown: Bool) {
         guard isMouseButtonDown, !isEditorVisible() else { return }
+        defer { lookUpWindowNumberIfNeeded() }
 
         // If the target app wasn't focused yet at mouseDown, acquire its window lazily on drag,
         // a few times at most per drag and no more often than every 0.1 s.
@@ -247,13 +251,30 @@ final class DragSnapController {
         }
     }
 
+    /// Finds the dragged window's number once it snaps. It is matched by owner and frame, which can
+    /// disagree for a moment while the window moves, so a miss is tried again on the next event.
+    private func lookUpWindowNumberIfNeeded() {
+        guard session.isSnapping, windowNumber == nil, let window else { return }
+        windowNumber = window.onScreen(in: OnScreenWindow.current())?.windowNumber
+        if let windowNumber {
+            syncOverlayOrder(below: windowNumber)
+        }
+    }
+
+    private func syncOverlayOrder(below windowNumber: CGWindowID) {
+        if overlay.isVisible {
+            overlay.order(below: Int(windowNumber))
+        }
+    }
+
     private func syncOverlay(_ target: Target) {
         if session.isSnapping, let layout = target.layout {
             overlay.show(
                 layout: layout,
                 panes: target.panes,
                 number: model.number(of: layout, on: target.displayKey),
-                on: target.screen
+                on: target.screen,
+                below: windowNumber.map(Int.init)
             )
             overlay.highlight(session.hoveredPaneID)
         } else if overlay.isVisible {
@@ -267,5 +288,6 @@ final class DragSnapController {
         session.cancel()
         window = nil
         windowStartOrigin = nil
+        windowNumber = nil
     }
 }

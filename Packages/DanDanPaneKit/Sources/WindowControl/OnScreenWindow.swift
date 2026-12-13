@@ -8,13 +8,16 @@ import Foundation
 /// The window server's list holds only what is on screen, and is used to check that answer.
 /// Frames are in Quartz global coordinates, as for `AXWindow`.
 public struct OnScreenWindow: Equatable, Sendable {
+    /// The window server's number for the window; other windows can be ordered relative to it.
+    public var windowNumber: CGWindowID
     public var processID: pid_t
     public var frame: CGRect
     /// The window level; 0 for ordinary document windows.
     public var layer: Int
     public var alpha: Double
 
-    public init(processID: pid_t, frame: CGRect, layer: Int = 0, alpha: Double = 1) {
+    public init(windowNumber: CGWindowID = 0, processID: pid_t, frame: CGRect, layer: Int = 0, alpha: Double = 1) {
+        self.windowNumber = windowNumber
         self.processID = processID
         self.frame = frame
         self.layer = layer
@@ -40,7 +43,8 @@ public struct OnScreenWindow: Equatable, Sendable {
             else { return nil }
             let layer = (entry[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0
             let alpha = (entry[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1
-            return OnScreenWindow(processID: pid, frame: frame, layer: layer, alpha: alpha)
+            let number = (entry[kCGWindowNumber as String] as? NSNumber)?.uint32Value ?? 0
+            return OnScreenWindow(windowNumber: number, processID: pid, frame: frame, layer: layer, alpha: alpha)
         }
     }
 
