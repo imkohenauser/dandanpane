@@ -49,7 +49,7 @@ security find-identity -p codesigning | grep -F "\"$cert_name\""
 別の Mac で [利用者向けのインストール手順](../README.md#インストール) を試します。ダウンロード時と同様の検疫属性を手元で設定する場合は、検証用のコピーに次のコマンドを実行します。ファイル名はテストする版に合わせます。
 
 ```bash
-xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" /path/to/DanDanPane-0.1.1.dmg
+xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" /path/to/DanDanPane-0.1.2.dmg
 ```
 
 ### GitHub Releases での公開

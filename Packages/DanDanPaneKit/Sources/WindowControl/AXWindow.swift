@@ -22,25 +22,60 @@ public struct AXWindow {
         return AXWindow(element: window)
     }
 
-    /// The window under a point in Quartz global coordinates.
+    /// The window under a point in Quartz global coordinates, on the Space the user is looking at.
+    ///
+    /// An app answers the hit test from all of its windows, whichever Space (操作スペース) they are on,
+    /// so on any Space but the one it was last used in it can return a hidden window at the same place.
+    /// That window never moves while the visible one is dragged, and the drag would not snap. Every
+    /// answer is therefore checked against the window server's on-screen list, and a hidden one is
+    /// replaced by the visible window under the point.
     public static func at(_ point: CGPoint) -> AXWindow? {
         let system = AXUIElementCreateSystemWide()
         // Called from mouse events on the main thread: do not hang on a busy app.
         AXUIElementSetMessagingTimeout(system, 0.25)
+        let onScreen = OnScreenWindow.current()
+
         var hit: AXUIElement?
         if AXUIElementCopyElementAtPosition(system, Float(point.x), Float(point.y), &hit) == .success,
            let hit,
-           let resolved = resolveWindow(from: hit) {
+           let resolved = resolveWindow(from: hit),
+           resolved.isShown(in: onScreen) {
             return resolved
+        }
+        // The visible window under the point, found among its app's windows by its frame.
+        if let visible = OnScreenWindow.frontmost(at: point, in: onScreen),
+           let window = window(of: visible) {
+            return window
         }
         // Fallback: clicking titlebars or custom window chrome can miss hit-testing;
         // check the focused window if it contains the cursor.
         if let focused = Self.focused(),
            let frame = focused.frame,
-           frame.contains(point) {
+           frame.contains(point),
+           focused.isShown(in: onScreen) {
             return focused
         }
         return nil
+    }
+
+    /// Whether this window is one of `onScreen`. With no list to check against, it is taken as shown.
+    private func isShown(in onScreen: [OnScreenWindow]) -> Bool {
+        guard !onScreen.isEmpty else { return true }
+        guard let processID, let frame else { return false }
+        return onScreen.contains { $0.matches(processID: processID, frame: frame) }
+    }
+
+    /// The Accessibility window of the app owning `visible` whose frame is that window's.
+    private static func window(of visible: OnScreenWindow) -> AXWindow? {
+        let app = AXUIElementCreateApplication(visible.processID)
+        AXUIElementSetMessagingTimeout(app, 0.25)
+        guard let windows: [AXUIElement] = app.copyAttribute(kAXWindowsAttribute) else { return nil }
+        return windows
+            .lazy
+            .map(AXWindow.init(element:))
+            .first { window in
+                window.frame.map { visible.matches(processID: visible.processID, frame: $0) } ?? false
+            }
     }
 
     /// Resolves an `AXWindow` from an arbitrary hit-tested element.
